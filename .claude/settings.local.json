@@ -5,7 +5,11 @@
       "WebSearch",
       "WebSearch",
       "Bash(git init:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Read(/C:\\ffmpeg/**)",
+      "Read(/C:\\ffmpeg\\ffmpeg-8.0-essentials_build/**)",
+      "Read(/C:\\ffmpeg\\ffmpeg-8.0-essentials_build\\bin/**)"
     ],
     "deny": [],
     "ask": []

@@ -33,18 +33,26 @@ class VideoGenerator:
     
     def _check_ffmpeg(self) -> bool:
         """Check if FFmpeg is available in the system."""
-        try:
-            result = subprocess.run(['ffmpeg', '-version'], 
-                                  capture_output=True, text=True, timeout=10)
-            if result.returncode == 0:
-                logger.info("FFmpeg is available")
-                return True
-            else:
-                logger.error("FFmpeg check failed")
-                return False
-        except (subprocess.TimeoutExpired, FileNotFoundError):
-            logger.error("FFmpeg not found. Please install FFmpeg and add it to PATH.")
-            raise RuntimeError("FFmpeg not available")
+        # Try different possible FFmpeg locations
+        ffmpeg_paths = [
+            'ffmpeg',  # System PATH
+            r'C:\ffmpeg\bin\ffmpeg.exe',  # Our installation
+        ]
+        
+        for ffmpeg_cmd in ffmpeg_paths:
+            try:
+                result = subprocess.run([ffmpeg_cmd, '-version'], 
+                                      capture_output=True, text=True, timeout=10)
+                if result.returncode == 0:
+                    logger.info(f"FFmpeg found at: {ffmpeg_cmd}")
+                    # Store the working command for later use
+                    self.ffmpeg_cmd = ffmpeg_cmd
+                    return True
+            except (subprocess.TimeoutExpired, FileNotFoundError):
+                continue
+        
+        logger.error("FFmpeg not found. Please install FFmpeg and add it to PATH.")
+        raise RuntimeError("FFmpeg not available")
     
     def create_background_video(self, duration: float, width: int = 1920, height: int = 1080,
                               background_color: str = "#1a1a2e", output_path: Optional[str] = None) -> str:
