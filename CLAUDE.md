@@ -9,8 +9,10 @@ This project creates an AI-powered karaoke video generator that converts any aud
 ### Core Technologies
 - **Speech Recognition**: WhisperX (70x faster than standard Whisper)
 - **Audio Processing**: librosa, soundfile, pydub
+- **URL Download**: yt-dlp (YouTube), spotDL (Spotify), validators
 - **Video Generation**: FFmpeg with python bindings (ffmpeg-python)
 - **Subtitle Generation**: Custom ASS/SRT generators with karaoke effects
+- **Web Interface**: FastAPI with HTML/JavaScript frontend
 - **Backend**: Python 3.8+ with modular architecture
 
 ### System Requirements
@@ -18,6 +20,8 @@ This project creates an AI-powered karaoke video generator that converts any aud
 - FFmpeg (must be installed and available in PATH)
 - CUDA-compatible GPU (recommended for faster transcription)
 - Minimum 8GB RAM for processing large audio files
+- Internet connection (for URL downloads and dependency installation)
+- spotDL (automatically installed via pip for Spotify support)
 
 ## Project Structure
 
@@ -31,17 +35,22 @@ karaoke/
 ├── transcription.py         # WhisperX integration for speech-to-text
 ├── subtitle_generator.py    # SRT/ASS subtitle file creation
 ├── video_generator.py       # FFmpeg video processing pipeline
+├── url_downloader.py        # URL downloading (YouTube, Spotify, etc.)
+├── web_app.py               # FastAPI web interface
+├── start_web.py             # Web server startup script
 ├── output/                  # Generated videos and subtitles (created automatically)
-└── temp_audio/             # Temporary audio files (created automatically)
+├── temp_audio/              # Temporary audio files (created automatically)
+└── temp_downloads/          # Temporary downloaded files (created automatically)
 ```
 
 ## Implementation Details
 
 ### Phase 1: Core Audio Processing (✅ Completed)
-- **AudioProcessor** class handles multiple audio formats (MP3, WAV, M4A, FLAC, OGG, AAC)
+- **AudioProcessor** class handles multiple audio formats (MP3, WAV, M4A, FLAC, OGG, AAC, WebM, Opus)
 - Automatic conversion to optimal format for transcription (16kHz mono WAV)
 - Audio preprocessing with noise reduction and normalization
 - File validation and format detection
+- URL validation support
 
 ### Phase 2: Speech Recognition Engine (✅ Completed)
 - **TranscriptionEngine** using WhisperX for word-level timestamps
@@ -68,8 +77,29 @@ karaoke/
 - **KaraokeGenerator** main orchestration class
 - Comprehensive CLI with progress tracking and error handling
 - Multiple output options and customization parameters
-- Audio file information display
+- Audio file and URL information display
+- Support for both local files and URLs
 - Verbose and quiet modes for different use cases
+
+### Phase 6: URL Download Support (✅ Completed)
+- **URLDownloader** class for downloading audio from various platforms
+- **YouTube Support**: Full yt-dlp integration with quality selection and format conversion
+- **Spotify Support**: Integration with spotDL for track/playlist downloads
+- **Multi-platform Support**: Works with 50+ video/audio platforms (Vimeo, SoundCloud, Bandcamp, etc.)
+- **Smart URL Detection**: Automatic platform detection and validation
+- **Quality Control**: Configurable audio quality (best/good/medium)
+- **Metadata Extraction**: Automatic title, artist, duration, uploader extraction
+- **Format Conversion**: Automatic conversion to MP3 via FFmpeg for compatibility
+
+### Phase 7: Web Interface (🔧 In Progress - Background Task Issues)
+- **FastAPI Web Application**: Modern web interface with dual input modes
+- **File Upload**: Drag-and-drop file upload with format validation
+- **URL Input**: Direct URL input with real-time validation
+- **Background Processing**: ❌ **ISSUE**: Async/sync mismatch prevents task execution
+- **Progress Tracking**: Real-time progress updates via polling (when tasks work)
+- **Responsive Design**: Mobile-friendly interface with tabbed navigation
+- **Error Handling**: Comprehensive error display and user feedback
+- **Current Status**: Jobs get stuck at "Processing..." - CLI recommended for now
 
 ## Key Features Implemented
 
@@ -92,28 +122,60 @@ karaoke/
 - Karaoke-style word highlighting with smooth transitions
 - Optimized encoding for quality and file size balance
 
+### URL Download & Processing
+- **YouTube Integration**: Direct video-to-karaoke conversion
+- **Spotify Integration**: Track and playlist support via YouTube matching
+- **50+ Platform Support**: Works with Vimeo, SoundCloud, Bandcamp, etc.
+- **Quality Selection**: Choose audio quality (best/good/medium)
+- **Automatic Cleanup**: Optional temporary file management
+- **URL Validation**: Pre-download URL verification and info display
+
 ### User Experience
-- Simple command-line interface with intuitive options
+- **Command-line interface**: Fully functional with intuitive options (recommended)
+- **Web Interface**: FastAPI web app with drag-and-drop (background task issues)
+- **Dual Input Modes**: Support both file upload and URL input
 - Real-time progress tracking with emoji indicators
 - Comprehensive error handling and user feedback
-- Audio file information preview
-- Batch processing capability foundation
+- Audio file and URL information preview
+- **Current Recommendation**: Use CLI interface for reliable processing
 
 ## Usage Examples
 
 ### Basic Usage
 ```bash
+# From local audio file
 python karaoke_cli.py song.mp3
+
+# From YouTube URL
+python karaoke_cli.py "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+# From Spotify track
+python karaoke_cli.py "https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh"
 ```
 
 ### Advanced Usage
 ```bash
+# Local file with custom settings
 python karaoke_cli.py song.mp3 -o my_karaoke.mp4 --model large-v2 --format ass --language en --fontsize 56
+
+# URL with quality settings
+python karaoke_cli.py "https://youtube.com/watch?v=..." --quality good --keep-downloaded
 ```
 
 ### Audio Information
 ```bash
+# Local file info
 python karaoke_cli.py --info song.mp3
+
+# URL info (without downloading)
+python karaoke_cli.py --info "https://youtube.com/watch?v=..."
+```
+
+### New CLI Options
+```bash
+--quality {best,good,medium}    # Audio quality for URL downloads
+--keep-downloaded              # Keep downloaded audio files
+--info                        # Show audio/URL information without processing
 ```
 
 ## Development Commands
@@ -123,11 +185,19 @@ python karaoke_cli.py --info song.mp3
 # Create virtual environment
 python -m venv venv
 
+# Activate environment (macOS/Linux)
+source venv/bin/activate
+
 # Activate environment (Windows)
 venv\Scripts\activate
 
 # Install dependencies
 pip install -r requirements.txt
+
+# Install system dependencies
+# macOS: brew install ffmpeg spotdl
+# Ubuntu: apt install ffmpeg && pip install spotdl
+# Windows: Download FFmpeg, install spotdl via pip
 ```
 
 ### Testing Individual Components
@@ -137,6 +207,14 @@ python audio_processor.py      # Test audio processing
 python transcription.py        # Test transcription (with dummy data)
 python subtitle_generator.py   # Test subtitle generation
 python video_generator.py      # Test video creation
+python url_downloader.py       # Test URL detection and validation
+```
+
+### Web Interface
+```bash
+python web_app.py              # Start web server at http://localhost:8000
+# or
+python start_web.py            # Alternative startup script
 ```
 
 ## Performance Characteristics
@@ -158,12 +236,13 @@ python video_generator.py      # Test video creation
 ## Future Enhancement Opportunities
 
 ### Planned Features (Not Yet Implemented)
-1. **Web Interface**: FastAPI backend with React frontend
-2. **Batch Processing**: Multiple files at once
-3. **Vocal Separation**: Optional instrumental track creation using Spleeter
-4. **Advanced Styling**: More karaoke themes and visual effects
-5. **Lyric Editing**: Manual correction interface for transcription errors
-6. **Cloud Deployment**: Docker containerization and cloud hosting setup
+1. **Batch Processing**: Multiple files/URLs at once
+2. **Vocal Separation**: Optional instrumental track creation using Spleeter
+3. **Advanced Styling**: More karaoke themes and visual effects
+4. **Lyric Editing**: Manual correction interface for transcription errors
+5. **Cloud Deployment**: Docker containerization and cloud hosting setup
+6. **Playlist Support**: Full YouTube and Spotify playlist processing
+7. **User Authentication**: Login system for saving preferences and history
 
 ### Technical Improvements
 1. **Memory Optimization**: Better handling of large audio files
@@ -172,6 +251,23 @@ python video_generator.py      # Test video creation
 4. **Format Support**: Additional video output formats
 5. **Quality Presets**: Predefined quality/speed trade-off options
 
+## Current Technical Issues (In Progress)
+
+### Web Interface Background Task Execution
+- **Problem**: FastAPI BackgroundTasks cannot execute async functions
+- **Symptoms**: Jobs stuck at "Processing..." forever, no progress updates
+- **Root Cause**: Background task functions declared as `async def` but run in thread pool
+- **Status**: Fix in progress - converting to synchronous execution
+- **Workaround**: Use CLI interface for reliable processing
+
+### Recently Fixed Issues
+- ✅ **Video serving timeouts**: Replaced StaticFiles with custom streaming endpoint
+- ✅ **Job persistence across server restarts**: JSON-based storage implemented  
+- ✅ **File path consistency**: Proper job ID naming enforced
+- ✅ **JavaScript polling robustness**: Exponential backoff and error handling added
+- ✅ **Thread safety**: Concurrent job management with locks implemented
+- ✅ **Video background visibility**: Changed from dark (#1a1a2e) to visible (#2a4d7a)
+
 ## Known Limitations
 
 1. **Copyright Compliance**: Users must ensure they have rights to process audio content
@@ -179,6 +275,10 @@ python video_generator.py      # Test video creation
 3. **Language Support**: Best performance with English audio (other languages supported but may be less accurate)
 4. **Processing Time**: Large files or complex audio may require significant processing time
 5. **FFmpeg Dependency**: Requires separate FFmpeg installation
+6. **URL Download Dependencies**: Requires yt-dlp and optionally spotdl for full functionality
+7. **Network Dependency**: URL processing requires stable internet connection
+8. **Platform Changes**: URL downloaders may break if platforms change their APIs
+9. **Web Interface Limitations**: Background task execution issues (see Technical Issues above)
 
 ## Troubleshooting Guide
 
@@ -187,16 +287,42 @@ python video_generator.py      # Test video creation
 2. **CUDA out of memory**: Use smaller Whisper model or switch to CPU
 3. **Poor transcription quality**: Try larger model or check audio quality
 4. **Video generation fails**: Verify audio file format and subtitle file validity
+5. **URL download fails**: Check internet connection and URL validity
+6. **Spotify downloads not working**: Ensure spotdl is installed (`pip install spotdl`)
+7. **"Module not found" errors**: Ensure virtual environment is activated and dependencies installed
+8. **Web interface stuck at "Processing"**: Background task execution issue - use CLI interface instead
+9. **Jobs lost after server restart**: Fixed in latest version - jobs persist in jobs.json
+10. **Video downloads timeout in browser**: Fixed - custom streaming endpoint implemented
+11. **Black screen in generated videos**: Fixed - background color adjusted for visibility
 
 ### Performance Tips
 1. Use GPU when available for faster transcription
 2. Choose appropriate Whisper model size for speed/accuracy trade-off
 3. Preprocess audio files to improve transcription quality
 4. Use SRT format for faster video generation (ASS format requires more processing)
+5. For URLs: Use "good" or "medium" quality for faster downloads
+6. Keep downloaded files for repeated processing of same content
+7. **Use CLI interface** for reliable processing (web interface has background task issues)
+
+## Current Development Focus
+
+### Background Task Execution Fix (Priority 1)
+Working to resolve FastAPI async/sync mismatch that prevents background job execution in web interface.
+
+**Plan**:
+1. Convert async background functions to synchronous
+2. Remove asyncio.wait_for() timeout handling temporarily  
+3. Test basic background task execution
+4. Add comprehensive error logging
+5. Reimplement timeout handling with sync approach
+
+**Expected Timeline**: 1-2 hours focused debugging
 
 ## Development Notes
 
 This project represents a complete end-to-end solution for automated karaoke video generation. The modular architecture makes it easy to extend and modify individual components. Each module is designed to be independently testable and maintainable.
+
+**Current Status**: CLI interface is fully functional. Web interface has background task execution issues but UI/UX components work correctly.
 
 The implementation prioritizes:
 - **Reliability**: Comprehensive error handling and validation
