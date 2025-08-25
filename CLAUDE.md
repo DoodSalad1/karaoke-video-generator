@@ -233,12 +233,57 @@ python start_web.py            # Alternative startup script
 - Support for various audio qualities and music styles
 - Confidence scoring helps identify uncertain transcriptions
 
+## Recent Development Work (August 2025)
+
+### Enhanced Karaoke Implementation (Attempted)
+- **Status**: Incomplete due to technical challenges with ASS animations
+- **Goal**: Add bouncing ball animations and improved timing for better follow-along experience
+- **What Was Implemented**:
+  - `BallAnimator` class for calculating bouncing ball positions and animations
+  - `generate_enhanced_ass_karaoke()` method with dual-layer ASS rendering
+  - 300ms lead time for early word highlighting (words highlight before being sung)
+  - Improved text wrapping (6 words max per line vs 8+) to prevent screen cutoff
+  - Proper word spacing in karaoke lines
+  - Yellow bouncing ball design for better visibility
+- **Known Issues Discovered**:
+  - Ball animations not rendering properly in final video output
+  - Timing synchronization drift in longer songs (gets progressively worse)
+  - ASS animation complexity may exceed FFmpeg's subtitle rendering capabilities
+  - Complex `\move()` and `\t()` ASS tags may not be fully supported
+- **Files Modified**:
+  - Enhanced `subtitle_generator.py` with `BallAnimator` class
+  - Added test scripts: `test_enhanced_karaoke.py`, `create_enhanced_video.py`
+  - Web interface improvements in `web_app.py`
+
+### Web Interface Development
+- **Status**: Partially functional with threading issues resolved
+- **Features Implemented**:
+  - FastAPI backend with job queue system and progress tracking
+  - Background processing with job persistence across server restarts
+  - Processing configuration options for enhanced karaoke
+  - File upload and URL processing capabilities
+- **Issues Resolved**:
+  - Threading deadlock in job persistence system (jobs_lock double-locking)
+  - FastAPI BackgroundTasks execution problems
+- **Remaining Issues**:
+  - Status endpoint occasionally hanging (threading-related)
+  - Enhanced karaoke integration needs debugging
+
 ## Future Enhancement Opportunities
 
-### Planned Features (Not Yet Implemented)
+### Immediate Next Steps (For Future Development)
+1. **Fix Enhanced Karaoke**:
+   - Debug ASS ball animation rendering in FFmpeg pipeline
+   - Investigate timing drift accumulation in longer audio files
+   - Consider alternative implementation (overlay-based instead of ASS animations)
+   - Test with simpler ASS animation approaches
+2. **Complete Web Interface**: Resolve remaining status endpoint threading issues
+3. **Timing Accuracy**: Improve word-level timestamp precision for longer songs
+
+### Longer-term Planned Features (Not Yet Implemented)
 1. **Batch Processing**: Multiple files/URLs at once
 2. **Vocal Separation**: Optional instrumental track creation using Spleeter
-3. **Advanced Styling**: More karaoke themes and visual effects
+3. **Advanced Styling**: More karaoke themes and visual effects beyond bouncing ball
 4. **Lyric Editing**: Manual correction interface for transcription errors
 5. **Cloud Deployment**: Docker containerization and cloud hosting setup
 6. **Playlist Support**: Full YouTube and Spotify playlist processing

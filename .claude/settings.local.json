@@ -9,7 +9,13 @@
       "Bash(git commit:*)",
       "Read(/C:\\ffmpeg/**)",
       "Read(/C:\\ffmpeg\\ffmpeg-8.0-essentials_build/**)",
-      "Read(/C:\\ffmpeg\\ffmpeg-8.0-essentials_build\\bin/**)"
+      "Read(/C:\\ffmpeg\\ffmpeg-8.0-essentials_build\\bin/**)",
+      "Bash(brew list:*)",
+      "Bash(curl:*)",
+      "Bash(source:*)",
+      "Bash(python test_imports.py:*)",
+      "Bash(python test:*)",
+      "Bash(python:*)"
     ],
     "deny": [],
     "ask": []

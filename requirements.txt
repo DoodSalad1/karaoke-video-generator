@@ -30,6 +30,12 @@ pydantic>=2.4.0
 # Async support
 aiofiles>=23.2.0
 
+# URL/Audio download dependencies
+yt-dlp>=2024.1.0
+spotdl>=4.2.0
+validators>=0.22.0
+mutagen>=1.47.0
+
 # Development dependencies
 pytest>=7.4.0
 black>=23.9.0

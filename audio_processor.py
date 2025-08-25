@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 class AudioProcessor:
     """Handles audio file processing and validation."""
     
-    SUPPORTED_FORMATS = {'.mp3', '.wav', '.m4a', '.flac', '.ogg', '.aac'}
+    SUPPORTED_FORMATS = {'.mp3', '.wav', '.m4a', '.flac', '.ogg', '.aac', '.webm', '.opus', '.mp4'}
     TARGET_SAMPLE_RATE = 16000  # WhisperX optimal sample rate
     
     def __init__(self):
@@ -29,13 +29,22 @@ class AudioProcessor:
     def validate_audio_file(self, file_path: str) -> bool:
         """
         Validate if the audio file exists and has supported format.
+        Also supports URLs which will be handled by the downloader.
         
         Args:
-            file_path: Path to audio file
+            file_path: Path to audio file or URL
             
         Returns:
             bool: True if valid, False otherwise
         """
+        # Check if it's a URL
+        try:
+            import validators
+            if validators.url(file_path):
+                return True  # URLs are handled by the downloader
+        except ImportError:
+            pass
+        
         path = Path(file_path)
         
         if not path.exists():

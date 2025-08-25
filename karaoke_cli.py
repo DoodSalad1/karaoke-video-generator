@@ -15,6 +15,7 @@ from audio_processor import AudioProcessor
 from transcription import TranscriptionEngine
 from video_generator import VideoGenerator
 from subtitle_generator import SubtitleGenerator
+from url_downloader import URLDownloader
 
 # Set up logging
 logging.basicConfig(
@@ -27,41 +28,62 @@ logger = logging.getLogger(__name__)
 class KaraokeGenerator:
     """Main class that orchestrates the karaoke video generation process."""
     
-    def __init__(self, whisper_model: str = "base", device: Optional[str] = None):
+    def __init__(self, whisper_model: str = "base", device: Optional[str] = None, audio_quality: str = "best"):
         """
         Initialize the karaoke generator.
         
         Args:
             whisper_model: Whisper model size to use
             device: Device to run on (cuda/cpu)
+            audio_quality: Audio quality for downloads ("best", "good", "medium")
         """
         self.audio_processor = AudioProcessor()
         self.transcription_engine = TranscriptionEngine(model_size=whisper_model, device=device)
         self.subtitle_generator = SubtitleGenerator()
         self.video_generator = VideoGenerator()
+        self.url_downloader = URLDownloader(quality=audio_quality)
     
     def generate_karaoke_video(self, input_audio: str, output_video: Optional[str] = None,
                              subtitle_format: str = "ass", language: Optional[str] = None,
-                             style_config: Optional[dict] = None) -> str:
+                             style_config: Optional[dict] = None, keep_downloaded: bool = False) -> str:
         """
-        Generate a complete karaoke video from an audio file.
+        Generate a complete karaoke video from an audio file or URL.
         
         Args:
-            input_audio: Path to input audio file
+            input_audio: Path to input audio file or URL
             output_video: Path for output video (optional)
             subtitle_format: Format for subtitles ("ass" or "srt")
             language: Language code for transcription (None for auto-detect)
             style_config: Styling configuration
+            keep_downloaded: Keep downloaded audio files (for URLs)
             
         Returns:
             Path to generated karaoke video
         """
-        input_path = Path(input_audio)
-        
-        if output_video is None:
-            output_video = f"{input_path.stem}_karaoke.mp4"
+        # Check if input is a URL
+        is_url = self._is_url(input_audio)
+        downloaded_file = None
         
         try:
+            if is_url:
+                logger.info("🌐 Detected URL input, downloading audio...")
+                download_info = self.url_downloader.download_youtube(input_audio) if self.url_downloader.detect_url_type(input_audio).startswith("youtube") else self.url_downloader.download_spotify(input_audio)
+                
+                input_audio = download_info['file_path']
+                downloaded_file = input_audio
+                
+                logger.info(f"✅ Downloaded: {download_info.get('title', 'Unknown Title')}")
+                
+                # Use metadata for output filename if not specified
+                if output_video is None:
+                    title = download_info.get('title', 'downloaded_audio')
+                    safe_title = self.url_downloader._sanitize_filename(title)
+                    output_video = f"{safe_title}_karaoke.mp4"
+            else:
+                input_path = Path(input_audio)
+                if output_video is None:
+                    output_video = f"{input_path.stem}_karaoke.mp4"
+        
             # Step 1: Process audio
             logger.info("📁 Processing audio file...")
             start_time = time.time()
@@ -131,11 +153,30 @@ class KaraokeGenerator:
             raise
         finally:
             # Cleanup
+            if downloaded_file and not keep_downloaded:
+                try:
+                    os.unlink(downloaded_file)
+                    logger.info("🗑️  Cleaned up downloaded audio file")
+                except Exception as cleanup_error:
+                    logger.warning(f"Could not clean up downloaded file: {cleanup_error}")
+            
             self.cleanup()
     
     def get_audio_info(self, audio_path: str) -> dict:
-        """Get information about an audio file."""
-        return self.audio_processor.get_audio_info(audio_path)
+        """Get information about an audio file or URL."""
+        if self._is_url(audio_path):
+            try:
+                return self.url_downloader.get_download_info(audio_path)
+            except Exception as e:
+                logger.error(f"Could not get URL info: {str(e)}")
+                return {}
+        else:
+            return self.audio_processor.get_audio_info(audio_path)
+    
+    def _is_url(self, input_string: str) -> bool:
+        """Check if input string is a URL."""
+        import validators
+        return validators.url(input_string) or False
     
     def cleanup(self):
         """Clean up resources and temporary files."""
@@ -154,17 +195,19 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s song.mp3                          # Generate karaoke video with default settings
-  %(prog)s song.mp3 -o my_karaoke.mp4        # Specify output filename
-  %(prog)s song.mp3 --model large-v2         # Use larger Whisper model for better accuracy
-  %(prog)s song.mp3 --format srt             # Generate SRT subtitles instead of ASS
-  %(prog)s song.mp3 --language es            # Force Spanish language detection
-  %(prog)s --info song.mp3                   # Get information about audio file
+  %(prog)s song.mp3                                    # Generate karaoke video from local file
+  %(prog)s "https://youtube.com/watch?v=..."           # Generate from YouTube URL
+  %(prog)s "https://open.spotify.com/track/..."       # Generate from Spotify track
+  %(prog)s song.mp3 -o my_karaoke.mp4                  # Specify output filename
+  %(prog)s "https://youtube.com/..." --quality good    # Download in good quality
+  %(prog)s song.mp3 --model large-v2                   # Use larger Whisper model
+  %(prog)s "https://youtube.com/..." --keep-downloaded # Keep downloaded audio file
+  %(prog)s --info "https://youtube.com/..."            # Get information about URL
         """
     )
     
     # Positional arguments
-    parser.add_argument('input', help='Input audio file path')
+    parser.add_argument('input', help='Input audio file path or URL (YouTube, Spotify, etc.)')
     
     # Output options
     parser.add_argument('-o', '--output', 
@@ -176,6 +219,13 @@ Examples:
     
     parser.add_argument('--device', choices=['cuda', 'cpu'],
                        help='Device to use for processing (default: auto-detect)')
+    
+    # Audio download options
+    parser.add_argument('--quality', choices=['best', 'good', 'medium'], default='best',
+                       help='Audio quality for URL downloads (default: best)')
+    
+    parser.add_argument('--keep-downloaded', action='store_true',
+                       help='Keep downloaded audio files (useful for debugging)')
     
     # Transcription options
     parser.add_argument('--language', 
@@ -212,26 +262,40 @@ Examples:
     elif args.quiet:
         logging.getLogger().setLevel(logging.ERROR)
     
-    # Validate input file
-    if not Path(args.input).exists():
+    # Validate input (file or URL)
+    import validators
+    is_url = validators.url(args.input)
+    
+    if not is_url and not Path(args.input).exists():
         print(f"❌ Error: Input file not found: {args.input}")
         sys.exit(1)
     
     try:
         # Create karaoke generator
-        generator = KaraokeGenerator(whisper_model=args.model, device=args.device)
+        generator = KaraokeGenerator(whisper_model=args.model, device=args.device, audio_quality=args.quality)
         
         # Show info and exit if requested
         if args.info:
             info = generator.get_audio_info(args.input)
             if info:
-                print(f"📊 Audio File Information:")
-                print(f"   Duration: {info['duration']:.2f} seconds ({info['duration']/60:.1f} minutes)")
-                print(f"   Sample Rate: {info['sample_rate']} Hz")
-                print(f"   Format: {info['format']}")
-                print(f"   File Size: {info['size_mb']:.2f} MB")
+                if is_url:
+                    print(f"🌐 URL Information:")
+                    print(f"   Type: {info.get('type', 'Unknown')}")
+                    print(f"   Title: {info.get('title', 'Unknown')}")
+                    if info.get('duration'):
+                        print(f"   Duration: {info['duration']:.2f} seconds ({info['duration']/60:.1f} minutes)")
+                    if info.get('uploader'):
+                        print(f"   Uploader: {info['uploader']}")
+                    if info.get('note'):
+                        print(f"   Note: {info['note']}")
+                else:
+                    print(f"📊 Audio File Information:")
+                    print(f"   Duration: {info['duration']:.2f} seconds ({info['duration']/60:.1f} minutes)")
+                    print(f"   Sample Rate: {info['sample_rate']} Hz")
+                    print(f"   Format: {info['format']}")
+                    print(f"   File Size: {info['size_mb']:.2f} MB")
             else:
-                print("❌ Could not read audio file information")
+                print("❌ Could not read audio/URL information")
             sys.exit(0)
         
         # Build style configuration
@@ -244,6 +308,8 @@ Examples:
         # Generate karaoke video
         print(f"🚀 Starting karaoke video generation...")
         print(f"📥 Input: {args.input}")
+        if is_url:
+            print(f"🎵 Quality: {args.quality}")
         print(f"🤖 Model: {args.model}")
         print(f"💻 Device: {args.device or 'auto-detect'}")
         print(f"📄 Format: {args.format.upper()}")
@@ -256,7 +322,8 @@ Examples:
             output_video=args.output,
             subtitle_format=args.format,
             language=args.language,
-            style_config=style_config
+            style_config=style_config,
+            keep_downloaded=args.keep_downloaded
         )
         
         print()
